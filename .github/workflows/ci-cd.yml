@@ -95,9 +95,16 @@ jobs:
             exit 1
           fi
 
-          curl -sf -X POST http://localhost:8000/predire \
+          code=$(curl -s -o /tmp/pred_resp.txt -w "%{http_code}" -X POST http://localhost:8000/predire \
             -H "Content-Type: application/json" \
-            -d '{"anciennete_mois": 12, "charges_mensuelles": 75.0, "contrats_support": 1, "option_securite": 0, "type_contrat": "mensuel"}' > /dev/null
+            -d '{"anciennete_mois": 12, "charges_mensuelles": 75.0, "contrats_support": 1, "option_securite": 0, "type_contrat": "mensuel"}')
+          echo "HTTP /predire: $code"
+          cat /tmp/pred_resp.txt
+          echo ""
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            docker logs churn-test || true
+            exit 1
+          fi
       - name: Publication sur GHCR
         uses: docker/build-push-action@v6
         with:
