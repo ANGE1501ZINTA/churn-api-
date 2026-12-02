@@ -80,29 +80,36 @@ jobs:
           docker run -d --name churn-test -p 8000:8000 churn-api:test
           trap 'docker rm -f churn-test || true' EXIT
 
-          ok=0
+          sante_code="000"
           for i in $(seq 1 20); do
-            if curl -sf http://localhost:8000/sante > /dev/null; then
-              ok=1
+            sante_code=$(curl -s -o /tmp/sante.txt -w "%{http_code}" http://localhost:8000/sante || true)
+            if [ "$sante_code" = "200" ]; then
               break
             fi
             sleep 2
           done
 
-          if [ "$ok" -ne 1 ]; then
-            echo "L'API n'a pas répondu à /sante à temps"
+          echo "HTTP /sante: $sante_code"
+          cat /tmp/sante.txt || true
+          echo ""
+
+          if [ "$sante_code" != "200" ]; then
+            echo "=== ÉTAT ET LOGS CONTENEUR ==="
+            docker ps -a --filter "name=churn-test" || true
             docker logs churn-test || true
             exit 1
           fi
 
           PAYLOAD=$(python3 -c "import ast, json; tree=ast.parse(open('tests/test_api.py').read()); val=next(n.value for n in tree.body if isinstance(n, ast.Assign) and any(getattr(t,'id',None)=='ABONNE' for t in n.targets)); print(json.dumps(ast.literal_eval(val)))")
-          code=$(curl -s -o /tmp/pred_resp.txt -w "%{http_code}" -X POST http://localhost:8000/predire \
+          pred_code=$(curl -s -o /tmp/pred.txt -w "%{http_code}" -X POST http://localhost:8000/predire \
             -H "Content-Type: application/json" \
-            -d "$PAYLOAD")
-          echo "HTTP /predire: $code"
-          cat /tmp/pred_resp.txt
+            -d "$PAYLOAD" || true)
+          echo "HTTP /predire: $pred_code"
+          cat /tmp/pred.txt || true
           echo ""
-          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+
+          if [ "$pred_code" -lt 200 ] || [ "$pred_code" -ge 300 ]; then
+            echo "=== LOGS CONTENEUR ==="
             docker logs churn-test || true
             exit 1
           fi
