@@ -58,10 +58,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Préparer le nom d'image GHCR valide
+        id: imgname
+        run: |
+          CLEAN_REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]' | sed 's/-\+$//')
+          echo "image=ghcr.io/${CLEAN_REPO}" >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ steps.imgname.outputs.image }}
           tags: |
             type=sha
             type=semver,pattern={{version}}
