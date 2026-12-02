@@ -95,9 +95,10 @@ jobs:
             exit 1
           fi
 
+          PAYLOAD=$(python3 -c "import ast, json; tree=ast.parse(open('tests/test_api.py').read()); val=next(n.value for n in tree.body if isinstance(n, ast.Assign) and any(getattr(t,'id',None)=='ABONNE' for t in n.targets)); print(json.dumps(ast.literal_eval(val)))")
           code=$(curl -s -o /tmp/pred_resp.txt -w "%{http_code}" -X POST http://localhost:8000/predire \
             -H "Content-Type: application/json" \
-            -d '{"anciennete_mois": 12, "charges_mensuelles": 75.0, "contrats_support": 1, "option_securite": 0, "type_contrat": "mensuel"}')
+            -d "$PAYLOAD")
           echo "HTTP /predire: $code"
           cat /tmp/pred_resp.txt
           echo ""
